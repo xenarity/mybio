@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>xenarity — bio</title>
+<style>
+  :root {
+    --bg: #070709;
+    --glass: rgba(13, 14, 18, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.11);
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --accent: #ffffff;
+    --accent-soft: rgba(255, 255, 255, 0.08);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    user-select: none;
+  }
+
+  /* Фоновое видео */
+  #bg-video {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    filter: brightness(0.55) contrast(1.06) saturate(0.95);
+    transform: scale(1.04);
+    transition: transform 0.25s ease-out;
+  }
+
+  /* Частицы и атмосферные слои */
+  #particles-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.78) 100%),
+      repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.015) 0px,
+        rgba(255, 255, 255, 0.015) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+  }
+
+  /* Начальный экран [ click to enter ] */
+  #enter-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 5, 7, 0.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    cursor: pointer;
+    transition: opacity 0.55s ease, visibility 0.55s ease;
+  }
+
+  #enter-overlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .enter-label {
+    font-size: 1.05rem;
+    letter-spacing: 0.22em;
+    text-transform: lowercase;
+    color: var(--text);
+    font-weight: 500;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+
+  #enter-overlay:hover .enter-label {
+    transform: scale(1.04);
+    opacity: 0.9;
+  }
+
+  /* Верхняя панель управления */
+  .top-controls {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 20;
+    display: flex;
+    gap: 10px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .icon-btn:hover {
+    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  .icon-btn svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Основной контейнер карточки */
+  .stage {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    perspective: 1100px;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 450px;
+    padding: 32px 28px 26px;
+    border-radius: 24px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(18px) saturate(135%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    box-shadow:
+      0 25px 70px rgba(0, 0, 0, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transform-style: preserve-3d;
+    transition: transform 0.16s ease-out, opacity 0.6s ease;
+    opacity: 0;
+  }
+
+  .card.visible {
+    opacity: 1;
+  }
+
+  /* Шапка профиля */
+  .profile-header {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .avatar-wrap {
+    position: relative;
+    width: 78px;
+    height: 78px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    padding: 2px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.45), rgba(255,255,255,0.06));
+  }
+
+  .avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #14151a;
+    display: block;
+  }
+
+  .status-dot {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: 2.5px solid #0d0e12;
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.75);
+  }
+
+  .identity {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .username-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .username {
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    text-shadow: 0 0 18px rgba(255, 255, 255, 0.22);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    color: #e5e7eb;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .typewriter-wrap {
+    margin-top: 6px;
+    min-height: 22px;
+    font-size: 0.92rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+  }
+
+  .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-left: 3px;
+    background: var(--text);
+    animation: blink 0.9s infinite;
+  }
+
+  @keyframes blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+
+  /* Мета-строка: просмотры и локация */
+  .meta-row {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .meta-item svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+  }
+
+  #location-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Кнопки ссылок и Discord */
+  .links-grid {
+    margin-top: 18px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .link-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    text-decoration: none;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    text-align: left;
+  }
+
+  .link-btn:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .link-btn svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    fill: currentColor;
+  }
+
+  .link-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .link-title {
+    font-size: 0.86rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .link-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  /* Мини-плеер (без текстовой строки названия) */
+  .player {
+    margin-top: 18px;
+    padding: 12px 14px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .play-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: #ffffff;
+    color: #090a0d;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+  }
+
+  .play-btn:hover {
+    transform: scale(1.06);
+  }
+
+  .play-btn svg {
+    width: 15px;
+    height: 15px;
+    fill: currentColor;
+  }
+
+  .progress-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .progress-bar {
+    position: relative;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #ffffff;
+    border-radius: 999px;
+    transition: width 0.12s linear;
+  }
+
+  .time-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  .vol-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .vol-slider {
+    width: 64px;
+    accent-color: #ffffff;
+    cursor: pointer;
+  }
+
+  /* Уведомление о копировании */
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    z-index: 50;
+    padding: 10px 18px;
+    border-radius: 12px;
+    background: rgba(18, 19, 24, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 0.84rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Модальное окно настроек */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.68);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 440px;
+    max-height: 86vh;
+    overflow-y: auto;
+    border-radius: 20px;
+    background: #101116;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 22px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .modal-title {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .close-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 1.3rem;
+    cursor: pointer;
+  }
+
+  .field {
+    margin-bottom: 12px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+
+  .field input {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+    font-size: 0.85rem;
+    outline: none;
+  }
+
+  .field input:focus {
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .btn-primary, .btn-secondary {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 11px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+  }
+
+  .btn-primary {
+    background: #ffffff;
+    color: #090a0d;
+  }
+
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+  }
+
+  @media (max-width: 480px) {
+    .links-grid {
+      grid-template-columns: 1fr;
+    }
+    .card {
+      padding: 24px 20px 20px;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <video id="bg-video" autoplay loop muted playsinline>
+    <source src="playboy carti.mp4" type="video/mp4">
+  </video>
+
+  <canvas id="particles-canvas"></canvas>
+  <div class="vignette"></div>
+
+  <div id="enter-overlay" role="button" tabindex="0" aria-label="Войти на страницу">
+    <div class="enter-label">[ click to enter ]</div>
+  </div>
+
+  <div class="top-controls">
+    <button class="icon-btn" id="mute-toggle" title="Звук" aria-label="Звук">
+      <svg id="icon-sound" viewBox="0 0 24 24">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+    </button>
+    <button class="icon-btn" id="settings-open" title="Настройки" aria-label="Настройки">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+  </div>
+
+  <main class="stage">
+    <section class="card" id="profile-card">
+      <div class="profile-header">
+        <div class="avatar-wrap">
+          <img id="avatar-img" class="avatar" src="" alt="xenarity avatar">
+          <span class="status-dot" title="online"></span>
+        </div>
+        <div class="identity">
+          <div class="username-row">
+            <h1 class="username" id="display-name">xenarity</h1>
+            <span class="badge">bio</span>
+          </div>
+          <div class="typewriter-wrap">
+            <span id="typewriter"></span><span class="cursor"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="meta-row">
+        <div class="meta-item" title="Просмотры">
+          <svg viewBox="0 0 24 24">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span id="view-count">0</span>
+        </div>
+        <div class="meta-item" title="Местоположение">
+          <svg viewBox="0 0 24 24">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+            <circle cx="12" cy="10" r="3"></circle>
+          </svg>
+          <span id="location-text">18.2991538,-64.8262232</span>
+        </div>
+      </div>
+
+      <div class="links-grid">
+        <button class="link-btn" id="discord-btn" type="button">
+          <svg viewBox="0 0 24 24">
+            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+          </svg>
+          <span class="link-text">
+            <span class="link-title">Discord</span>
+            <span class="link-sub" id="discord-sub">xenarity</span>
+          </span>
+        </button>
+
+        <a class="link-btn" id="tg-link" href="https://t.me/xenarity" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24">
+            <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+          </svg>
+          <span class="link-text">
+            <span class="link-title">Telegram</span>
+            <span class="link-sub">t.me/xenarity</span>
+          </span>
+        </a>
+
+        <a class="link-btn" id="steam-link" href="https://steamcommunity.com/id/Nugen1488" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 0a12 12 0 0 0-11.96 10.75l6.43 2.66a3.38 3.38 0 0 1 1.91-.59c.07 0 .14 0 .21.01l2.86-4.14v-.06a4.51 4.51 0 1 1 4.51 4.51h-.1l-4.08 2.91c0 .05.01.11.01.16a3.39 3.39 0 0 1-6.75.34L.55 15.65A12 12 0 0 0 12 0zm2.68 11.27a3.01 3.01 0 1 0-3.01-3.01 3.01 3.01 0 0 0 3.01 3.01zm-6.1 6.72l-1.47-.61a2.54 2.54 0 0 0 4.74-.82 2.54 2.54 0 0 0-2.54-2.54c-.22 0-.43.03-.63.08l1.52.63a1.87 1.87 0 0 1-.71 3.26z"/>
+          </svg>
+          <span class="link-text">
+            <span class="link-title">Steam</span>
+            <span class="link-sub">id/Nugen1488</span>
+          </span>
+        </a>
+
+        <a class="link-btn" id="onlyfans-link" href="https://onlyfans.wtf/frontout" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 15.5a5.5 5.5 0 1 1 5.5-5.5 5.51 5.51 0 0 1-5.5 5.5zm0-8.2A2.7 2.7 0 1 0 14.7 12 2.7 2.7 0 0 0 12 9.3z"/>
+          </svg>
+          <span class="link-text">
+            <span class="link-title">OnlyFans</span>
+            <span class="link-sub">onlyfans.wtf/frontout</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="player">
+        <button class="play-btn" id="play-pause-btn" type="button" aria-label="Воспроизвести или пауза">
+          <svg id="play-icon" viewBox="0 0 24 24">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+        </button>
+
+        <div class="progress-wrap">
+          <div class="progress-bar" id="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="time-row">
+            <span id="current-time">0:00</span>
+            <span id="duration-time">0:00</span>
+          </div>
+        </div>
+
+        <div class="vol-box">
+          <input class="vol-slider" id="volume-slider" type="range" min="0" max="1" step="0.01" value="0.6" aria-label="Громкость">
+        </div>
+      </div>
+
+      <audio id="bg-audio" preload="auto" loop>
+        <source src="CUPSIZE - И это прекрасно.mp3" type="audio/mpeg">
+      </audio>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">Настройки профиля</div>
+        <button class="close-btn" id="settings-close" type="button">&times;</button>
+      </div>
+      <div class="field">
+        <label for="inp-name">Никнейм</label>
+        <input id="inp-name" type="text" value="xenarity">
+      </div>
+      <div class="field">
+        <label for="inp-discord">Discord тег</label>
+        <input id="inp-discord" type="text" value="xenarity">
+      </div>
+      <div class="field">
+        <label for="inp-location">Местоположение</label>
+        <input id="inp-location" type="text" value="18.2991538,-64.8262232">
+      </div>
+      <div class="field">
+        <label for="inp-onlyfans">Ссылка OnlyFans</label>
+        <input id="inp-onlyfans" type="text" value="https://onlyfans.wtf/frontout">
+      </div>
+      <div class="field">
+        <label for="inp-phrases">Фразы (через запятую)</label>
+        <input id="inp-phrases" type="text" value="xenarity, night drive, no limits">
+      </div>
+      <div class="field">
+        <label for="inp-video">Путь или ссылка на видео</label>
+        <input id="inp-video" type="text" value="playboy carti.mp4">
+      </div>
+      <div class="field">
+        <label for="inp-audio">Путь или ссылка на аудио (.mp3)</label>
+        <input id="inp-audio" type="text" value="CUPSIZE - И это прекрасно.mp3">
+      </div>
+      <div class="field">
+        <label for="inp-counter-key">Ключ счетчика GitHub / проекта</label>
+        <input id="inp-counter-key" type="text" value="xenarity-github-bio-v1">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="reset-counter-btn" type="button">Сбросить в 0</button>
+        <button class="btn-primary" id="save-settings-btn" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const overlay = document.getElementById("enter-overlay");
+  const card = document.getElementById("profile-card");
+  const bgVideo = document.getElementById("bg-video");
+  const bgAudio = document.getElementById("bg-audio");
+  const playBtn = document.getElementById("play-pause-btn");
+  const playIcon = document.getElementById("play-icon");
+  const progressBar = document.getElementById("progress-bar");
+  const progressFill = document.getElementById("progress-fill");
+  const currentTimeEl = document.getElementById("current-time");
+  const durationTimeEl = document.getElementById("duration-time");
+  const volumeSlider = document.getElementById("volume-slider");
+  const muteToggle = document.getElementById("mute-toggle");
+  const discordBtn = document.getElementById("discord-btn");
+  const onlyfansLink = document.getElementById("onlyfans-link");
+  const locationText = document.getElementById("location-text");
+  const toast = document.getElementById("toast");
+  const viewCountEl = document.getElementById("view-count");
+  const avatarImg = document.getElementById("avatar-img");
+  const twEl = document.getElementById("typewriter");
+
+  const settingsModal = document.getElementById("settings-modal");
+  const settingsOpen = document.getElementById("settings-open");
+  const settingsClose = document.getElementById("settings-close");
+  const saveSettingsBtn = document.getElementById("save-settings-btn");
+  const resetCounterBtn = document.getElementById("reset-counter-btn");
+
+  const inpName = document.getElementById("inp-name");
+  const inpDiscord = document.getElementById("inp-discord");
+  const inpLocation = document.getElementById("inp-location");
+  const inpOnlyfans = document.getElementById("inp-onlyfans");
+  const inpPhrases = document.getElementById("inp-phrases");
+  const inpVideo = document.getElementById("inp-video");
+  const inpAudio = document.getElementById("inp-audio");
+  const inpCounterKey = document.getElementById("inp-counter-key");
+
+  let config = {
+    name: "xenarity",
+    discord: "xenarity",
+    location: "18.2991538,-64.8262232",
+    onlyfans: "https://onlyfans.wtf/frontout",
+    phrases: ["xenarity", "night drive", "no limits"],
+    video: "playboy carti.mp4",
+    audio: "CUPSIZE - И это прекрасно.mp3",
+    counterKey: "xenarity-github-bio-v1",
+    volume: 0.6
+  };
+
+  function makeDefaultAvatar() {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#1f222a"/>
+          <stop offset="100%" stop-color="#0b0c10"/>
+        </linearGradient>
+      </defs>
+      <rect width="160" height="160" rx="80" fill="url(#g)"/>
+      <circle cx="80" cy="80" r="68" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
+      <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="56" font-weight="700">X</text>
+    </svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  avatarImg.src = makeDefaultAvatar();
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove("show"), 2000);
+  }
+
+  function formatTime(sec) {
+    if (!isFinite(sec) || sec < 0) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
+  }
+
+  function updatePlayIcon(isPlaying) {
+    if (isPlaying) {
+      playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>';
+    } else {
+      playIcon.innerHTML = '<polygon points="6 4 20 12 6 20 6 4"></polygon>';
+    }
+  }
+
+  async function playMedia() {
+    bgAudio.volume = parseFloat(volumeSlider.value);
+    try {
+      await bgVideo.play();
+    } catch (_) {}
+    try {
+      await bgAudio.play();
+      updatePlayIcon(true);
+    } catch (_) {
+      updatePlayIcon(false);
+    }
+  }
+
+  function enterSite() {
+    overlay.classList.add("hidden");
+    card.classList.add("visible");
+    playMedia();
+  }
+
+  overlay.addEventListener("click", enterSite);
+  overlay.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") enterSite();
+  });
+
+  playBtn.addEventListener("click", () => {
+    if (bgAudio.paused) {
+      bgAudio.play().then(() => updatePlayIcon(true)).catch(() => {});
+    } else {
+      bgAudio.pause();
+      updatePlayIcon(false);
+    }
+  });
+
+  bgAudio.addEventListener("timeupdate", () => {
+    if (!bgAudio.duration) return;
+    const pct = (bgAudio.currentTime / bgAudio.duration) * 100;
+    progressFill.style.width = `${pct}%`;
+    currentTimeEl.textContent = formatTime(bgAudio.currentTime);
+    durationTimeEl.textContent = formatTime(bgAudio.duration);
+  });
+
+  progressBar.addEventListener("click", (e) => {
+    if (!bgAudio.duration) return;
+    const rect = progressBar.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    bgAudio.currentTime = ratio * bgAudio.duration;
+  });
+
+  volumeSlider.addEventListener("input", () => {
+    bgAudio.volume = parseFloat(volumeSlider.value);
+    bgAudio.muted = bgAudio.volume === 0;
+  });
+
+  muteToggle.addEventListener("click", () => {
+    bgAudio.muted = !bgAudio.muted;
+    showToast(bgAudio.muted ? "Звук выключен" : "Звук включен");
+  });
+
+  discordBtn.addEventListener("click", async () => {
+    const tag = config.discord || "xenarity";
+    try {
+      await navigator.clipboard.writeText(tag);
+      showToast(`Скопировано: ${tag}`);
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = tag;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast(`Скопировано: ${tag}`);
+    }
+  });
+
+  /* Печатная машинка */
+  let phraseIdx = 0;
+  let charIdx = 0;
+  let deleting = false;
+
+  function tickTypewriter() {
+    const list = config.phrases.length ? config.phrases : ["xenarity"];
+    const current = list[phraseIdx % list.length];
+
+    if (!deleting) {
+      charIdx++;
+      twEl.textContent = current.slice(0, charIdx);
+      if (charIdx >= current.length) {
+        deleting = true;
+        setTimeout(tickTypewriter, 1500);
+        return;
+      }
+      setTimeout(tickTypewriter, 85);
+    } else {
+      charIdx--;
+      twEl.textContent = current.slice(0, charIdx);
+      if (charIdx <= 0) {
+        deleting = false;
+        phraseIdx = (phraseIdx + 1) % list.length;
+        setTimeout(tickTypewriter, 320);
+        return;
+      }
+      setTimeout(tickTypewriter, 45);
+    }
+  }
+  tickTypewriter();
+
+  /* Счетчик просмотров с нуля для GitHub Pages */
+  async function updateZeroStartCounter() {
+    const key = config.counterKey || "xenarity-github-bio-v1";
+    const localKey = "bio_views_" + key;
+    const localVal = parseInt(localStorage.getItem(localKey) || "0", 10) + 1;
+    localStorage.setItem(localKey, String(localVal));
+    viewCountEl.textContent = String(localVal);
+
+    try {
+      const namespace = "xenarity_bio_counter";
+      const res = await fetch(`https://api.counterapi.dev/v1/${encodeURIComponent(namespace)}/${encodeURIComponent(key)}/up`);
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.count === "number") {
+          viewCountEl.textContent = String(data.count);
+        }
+      }
+    } catch (_) {
+      // При офлайн-запуске остаётся локальный счётчик с 0
+    }
+  }
+
+  updateZeroStartCounter();
+
+  /* 3D параллакс карточки и фона */
+  document.addEventListener("mousemove", (e) => {
+    const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+    const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+    if (card.classList.contains("visible")) {
+      card.style.transform = `rotateY(${nx * 6}deg) rotateX(${-ny * 6}deg)`;
+    }
+    bgVideo.style.transform = `scale(1.06) translate(${-nx * 10}px, ${-ny * 10}px)`;
+  });
+
+  /* Частицы на фоне */
+  const canvas = document.getElementById("particles-canvas");
+  const ctx = canvas.getContext("2d");
+  let particles = [];
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+
+  function initParticles() {
+    const count = Math.min(55, Math.floor((window.innerWidth * window.innerHeight) / 28000));
+    particles = Array.from({ length: count }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 1.8 + 0.6,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: -Math.random() * 0.45 - 0.12,
+      a: Math.random() * 0.45 + 0.12
+    }));
+  }
+
+  function drawParticles() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.y < -10) {
+        p.y = canvas.height + 10;
+        p.x = Math.random() * canvas.width;
+      }
+      if (p.x < -10) p.x = canvas.width + 10;
+      if (p.x > canvas.width + 10) p.x = -10;
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${p.a})`;
+      ctx.fill();
+    }
+    requestAnimationFrame(drawParticles);
+  }
+
+  resizeCanvas();
+  initParticles();
+  drawParticles();
+  window.addEventListener("resize", () => {
+    resizeCanvas();
+    initParticles();
+  });
+
+  /* Настройки */
+  settingsOpen.addEventListener("click", () => {
+    inpName.value = config.name;
+    inpDiscord.value = config.discord;
+    inpLocation.value = config.location;
+    inpOnlyfans.value = config.onlyfans;
+    inpPhrases.value = config.phrases.join(", ");
+    inpVideo.value = config.video;
+    inpAudio.value = config.audio;
+    inpCounterKey.value = config.counterKey;
+    settingsModal.classList.add("open");
+  });
+
+  settingsClose.addEventListener("click", () => settingsModal.classList.remove("open"));
+  settingsModal.addEventListener("click", (e) => {
+    if (e.target === settingsModal) settingsModal.classList.remove("open");
+  });
+
+  saveSettingsBtn.addEventListener("click", () => {
+    config.name = inpName.value.trim() || "xenarity";
+    config.discord = inpDiscord.value.trim() || "xenarity";
+    config.location = inpLocation.value.trim() || "18.2991538,-64.8262232";
+    config.onlyfans = inpOnlyfans.value.trim() || "https://onlyfans.wtf/frontout";
+    config.phrases = inpPhrases.value.split(",").map(s => s.trim()).filter(Boolean);
+    config.video = inpVideo.value.trim() || "playboy carti.mp4";
+    config.audio = inpAudio.value.trim() || "CUPSIZE - И это прекрасно.mp3";
+    config.counterKey = inpCounterKey.value.trim() || "xenarity-github-bio-v1";
+
+    document.getElementById("display-name").textContent = config.name;
+    document.getElementById("discord-sub").textContent = config.discord;
+    locationText.textContent = config.location;
+    onlyfansLink.href = config.onlyfans;
+    document.title = `${config.name} — bio`;
+
+    const videoSource = bgVideo.querySelector("source");
+    if (videoSource) {
+      videoSource.src = config.video;
+      bgVideo.load();
+      bgVideo.play().catch(() => {});
+    }
+
+    const audioSource = bgAudio.querySelector("source");
+    if (audioSource) {
+      audioSource.src = config.audio;
+      bgAudio.load();
+      if (!bgAudio.paused) bgAudio.play().catch(() => {});
+    }
+
+    updateZeroStartCounter();
+    settingsModal.classList.remove("open");
+    showToast("Настройки применены");
+  });
+
+  resetCounterBtn.addEventListener("click", () => {
+    const key = config.counterKey || "xenarity-github-bio-v1";
+    localStorage.setItem("bio_views_" + key, "0");
+    viewCountEl.textContent = "0";
+    showToast("Локальный счётчик сброшен в 0");
+  });
+})();
+</script>
+</body>
+</html>
